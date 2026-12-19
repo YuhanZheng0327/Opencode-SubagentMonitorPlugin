@@ -266,23 +266,39 @@ export async function createDashboardServer(options) {
   }, 15000);
   if (typeof heartbeat.unref === "function") heartbeat.unref();
 
-  await new Promise((resolve, reject) => {
-    const onError = (error) => {
-      server.off("listening", onListening);
-      if (error && error.code === "EADDRINUSE") {
-        reject(new Error(`port ${port} is already in use on ${host}`));
-      } else {
+  const listenOnce = () =>
+    new Promise((resolve, reject) => {
+      const onError = (error) => {
+        server.off("listening", onListening);
         reject(error);
+      };
+      const onListening = () => {
+        server.off("error", onError);
+        resolve();
+      };
+      server.once("error", onError);
+      server.once("listening", onListening);
+      server.listen(port, host);
+    });
+
+  // During a plugin hot-reload the previous instance may still be closing its
+  // listening socket for a few milliseconds, so retry EADDRINUSE briefly.
+  const listenDeadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      await listenOnce();
+      break;
+    } catch (error) {
+      if (error && error.code === "EADDRINUSE" && Date.now() < listenDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        continue;
       }
-    };
-    const onListening = () => {
-      server.off("error", onError);
-      resolve();
-    };
-    server.once("error", onError);
-    server.once("listening", onListening);
-    server.listen(port, host);
-  });
+      if (error && error.code === "EADDRINUSE") {
+        throw new Error(`port ${port} is already in use on ${host}`);
+      }
+      throw error;
+    }
+  }
 
   const address = server.address();
   actualPort = typeof address === "object" && address ? address.port : port;

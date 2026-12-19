@@ -1,7 +1,8 @@
 param(
   [Parameter(Mandatory = $true)][string]$Url,
   [int]$Width = 400,
-  [int]$Height = 340
+  [int]$Height = 340,
+  [long]$KeepHandle = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,6 +38,9 @@ public static class OfficeWindowApi {
   public static extern bool IsWindowVisible(IntPtr hWnd);
 
   [DllImport("user32.dll")]
+  public static extern bool IsWindow(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
   public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
   [DllImport("user32.dll")]
@@ -60,6 +64,21 @@ public static class OfficeWindowApi {
   }
 }
 "@
+  }
+
+  if ($KeepHandle -ne 0) {
+    # Keeper mode: Chrome can drop WS_EX_TOPMOST when it activates or reloads its
+    # window, so re-assert "always on top" until the window is closed.
+    $kept = [IntPtr]$KeepHandle
+    $topmost = [IntPtr](-1)
+    while ([OfficeWindowApi]::IsWindow($kept)) {
+      $ex = [OfficeWindowApi]::GetWindowLong($kept, -20)
+      if (($ex -band 0x8) -eq 0) {
+        [void][OfficeWindowApi]::SetWindowPos($kept, $topmost, 0, 0, 0, 0, 0x0013)
+      }
+      Start-Sleep -Milliseconds 700
+    }
+    exit 0
   }
 
   $windowTitle = "OpenCode Office - Floating"
@@ -146,6 +165,16 @@ public static class OfficeWindowApi {
     $Height,
     ($SWP_SHOWWINDOW -bor $SWP_FRAMECHANGED)
   )
+
+  try {
+    $keeperArgs = @(
+      "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+      "-File", $PSCommandPath, "-Url", $Url, "-Width", "$Width", "-Height", "$Height", "-KeepHandle", "$($target.ToInt64())"
+    )
+    Start-Process -FilePath "powershell.exe" -ArgumentList $keeperArgs -WindowStyle Hidden | Out-Null
+  } catch {
+    Write-Log ("keeper launch failed: " + $_.Exception.Message)
+  }
   Write-Log ("positioned hwnd={0}" -f $target.ToInt64())
 } catch {
   Write-Log ("ERROR " + $_.Exception.Message)

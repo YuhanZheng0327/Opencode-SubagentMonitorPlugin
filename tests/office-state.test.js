@@ -370,6 +370,23 @@ test("idle leaf sessions are evicted by hard cap and TTL, active sessions stay",
   state.dispose();
 });
 
+test("duplicate event ids are applied only once (shared state across locations)", () => {
+  const state = makeState();
+  created(state, "root", undefined, "Task", "build");
+  const stepEvent = {
+    id: "evt_unique_1",
+    type: "session.step.started",
+    data: { sessionID: "root", assistantMessageID: "m", agent: "build", model: MODEL, started: 1 },
+  };
+  state.applyEvent(stepEvent);
+  state.applyEvent(stepEvent);
+  assert.equal(get(state, "root").stepCount, 1);
+  // Events without an id are still applied every time (e.g. synthetic hydrate events).
+  state.applyEvent({ type: "session.hydrate", data: { sessionID: "root", title: "Updated title" } });
+  state.applyEvent({ type: "session.hydrate", data: { sessionID: "root", title: "Updated title" } });
+  assert.equal(get(state, "root").title, "Task");
+});
+
 test("subscribers receive coalesced snapshots", async () => {
   const state = makeState();
   const seen = [];

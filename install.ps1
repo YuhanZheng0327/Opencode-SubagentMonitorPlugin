@@ -1,4 +1,5 @@
 #requires -Version 5.1
+
 <#
 .SYNOPSIS
   Installs the opencode-office plugin for OpenCode from this repository.

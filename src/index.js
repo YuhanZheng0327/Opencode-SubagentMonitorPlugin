@@ -5,6 +5,7 @@ import { createDashboardServer } from "./dashboard-server.js";
 import { openFloatingWindow } from "./floating-window.js";
 
 const DEFAULT_PORT = 43117;
+const REGISTRY_KEY = Symbol.for("opencode-office.shared-registry");
 
 function resolvePort(options) {
   const candidates = [options?.port, process.env.OPENCODE_OFFICE_PORT, DEFAULT_PORT];
@@ -31,6 +32,60 @@ function abortableSleep(ms, signal) {
   });
 }
 
+function getRegistry() {
+  const holder = globalThis;
+  if (!holder[REGISTRY_KEY]) holder[REGISTRY_KEY] = new Map();
+  return holder[REGISTRY_KEY];
+}
+
+/**
+ * OpenCode can activate this plugin once per location in the same server process.
+ * All instances share one loopback dashboard server (keyed by port) and one state,
+ * so the port is bound once and survives individual location reloads.
+ */
+function acquireShared(port, staticDir) {
+  const registry = getRegistry();
+  let entry = registry.get(port);
+  if (!entry || entry.closing) {
+    const state = new OfficeState();
+    entry = { state, refs: 0, closing: false, server: null, serverPromise: null };
+    entry.serverPromise = createDashboardServer({
+      state,
+      port,
+      staticDir,
+      name: "opencode-office",
+      onOpenFloating: () => openFloatingWindow({ baseUrl: entry.server.url }),
+    }).then((server) => {
+      entry.server = server;
+      console.log(`[opencode-office] dashboard ready at ${server.url}`);
+      console.log(
+        `[opencode-office] set OPENCODE_OFFICE_PORT to change the port; events are read-only and stay on loopback.`,
+      );
+      return server;
+    });
+    // Avoid unhandled rejection warnings; setup() awaits the same promise.
+    entry.serverPromise.catch(() => {});
+    registry.set(port, entry);
+  }
+  entry.refs += 1;
+  return entry;
+}
+
+async function releaseShared(port, entry) {
+  entry.refs -= 1;
+  if (entry.refs > 0 || entry.closing) return;
+  entry.closing = true;
+  const registry = getRegistry();
+  if (registry.get(port) === entry) registry.delete(port);
+  try {
+    if (entry.server) await entry.server.close();
+  } catch {
+    // ignore shutdown errors
+  }
+  entry.state.dispose();
+  console.log("[opencode-office] dashboard stopped");
+}
+
 /**
  * OpenCode server plugin entry.
  * Subscribes to the server event stream and serves a loopback-only office dashboard.
@@ -40,26 +95,16 @@ export default Plugin.define({
   async setup(ctx) {
     const port = resolvePort(ctx.options);
     const staticDir = fileURLToPath(new URL("../public", import.meta.url));
-    const state = new OfficeState();
+    const entry = acquireShared(port, staticDir);
     let server;
     try {
-      server = await createDashboardServer({
-        state,
-        port,
-        staticDir,
-        name: "opencode-office",
-        onOpenFloating: () => openFloatingWindow({ baseUrl: server.url }),
-      });
+      server = await entry.serverPromise;
     } catch (error) {
+      await releaseShared(port, entry);
       console.error(`[opencode-office] dashboard could not start: ${error.message}`);
-      state.dispose();
       return;
     }
-
-    console.log(`[opencode-office] dashboard ready at ${server.url}`);
-    console.log(
-      `[opencode-office] set OPENCODE_OFFICE_PORT or plugin option "port" to change it; events are read-only and stay on loopback.`,
-    );
+    const state = entry.state;
 
     const controller = new AbortController();
     const hydrating = new Set();
@@ -104,7 +149,8 @@ export default Plugin.define({
             failures = 0;
             const type = event?.type;
             const data = event?.data || {};
-            const sessionID = data.sessionID || data.sessionId || (typeof type === "string" && type.startsWith("session.") ? data.id : undefined);
+            const sessionID =
+              data.sessionID || data.sessionId || (typeof type === "string" && type.startsWith("session.") ? data.id : undefined);
             const hadMetadata = sessionID ? state.hasMetadata(sessionID) : false;
             state.applyEvent(event);
             if (sessionID && type !== "session.created" && !hadMetadata && !state.hasMetadata(sessionID)) {
@@ -123,9 +169,7 @@ export default Plugin.define({
 
     return async () => {
       controller.abort();
-      await server.close();
-      state.dispose();
-      console.log("[opencode-office] dashboard stopped");
+      await releaseShared(port, entry);
     };
   },
 });

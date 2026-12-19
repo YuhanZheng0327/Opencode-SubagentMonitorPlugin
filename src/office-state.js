@@ -191,6 +191,7 @@ export class OfficeState {
     this._notifyScheduled = false;
     this._notifyTimer = null;
     this._lastPruneAt = 0;
+    this._seenEventIDs = new Set();
   }
 
   subscribe(listener) {
@@ -231,6 +232,7 @@ export class OfficeState {
   reset() {
     this.agents.clear();
     this.toolNames.clear();
+    this._seenEventIDs.clear();
     this._changed();
   }
 
@@ -462,6 +464,20 @@ export class OfficeState {
     const type = event.type || event.details?.type;
     const data = event.data || event.details?.data || {};
     if (!type) return;
+    // Several plugin instances (one per location) may share one office state and
+    // therefore see the same event more than once. Events carry a unique id.
+    if (event.id) {
+      if (this._seenEventIDs.has(event.id)) return;
+      this._seenEventIDs.add(event.id);
+      if (this._seenEventIDs.size > 4000) {
+        const iterator = this._seenEventIDs.values();
+        for (let i = 0; i < 1000; i += 1) {
+          const oldest = iterator.next();
+          if (oldest.done) break;
+          this._seenEventIDs.delete(oldest.value);
+        }
+      }
+    }
     const now = this.now();
     const sessionID = data.sessionID || data.sessionId || data.id;
     let handled = true;

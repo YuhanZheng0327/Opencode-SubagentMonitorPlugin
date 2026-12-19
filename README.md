@@ -253,7 +253,7 @@ Node.js >= 20 仅用于开发与测试（部署插件本身不需要 Node.js）�
 
 ```bash
 npm run dev     # 演示模式，默认 http://127.0.0.1:43118/
-npm test        # node --test，当前 19 个测试
+npm test        # node --test，当前 20 个测试（状态机 + 本地服务与安全校验）
 npm run check   # 对 src/ 与 public/ 的 JS 做语法检查
 ```
 
