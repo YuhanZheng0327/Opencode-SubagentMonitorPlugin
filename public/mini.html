@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>OpenCode Office</title>
+    <link rel="stylesheet" href="/mini.css" />
+  </head>
+  <body>
+    <div id="mini">
+      <header class="mini-head">
+        <span class="mini-title">OpenCode Office</span>
+        <span class="online-badge" id="conn" data-state="connecting" role="status">
+          <span class="online-dot" aria-hidden="true"></span>
+          <span id="connText">连接中</span>
+        </span>
+      </header>
+
+      <div class="mini-canvas-wrap" id="canvasWrap">
+        <canvas id="scene" aria-label="像素办公室：每个角色代表一个 AI 会话"></canvas>
+        <div class="mini-empty hidden" id="emptyHint">
+          <strong>暂无会话</strong>
+          <span>在 OpenCode 中发送指令后显示</span>
+        </div>
+      </div>
+
+      <footer class="mini-foot">
+        <div class="foot-line">
+          <span class="foot-dot" id="footDot" aria-hidden="true"></span>
+          <span class="foot-agent" id="footAgent">—</span>
+          <span class="foot-state" id="footState"></span>
+          <span class="foot-extra" id="footExtra"></span>
+        </div>
+        <div class="foot-target" id="footTarget"></div>
+      </footer>
+    </div>
+    <script type="module" src="/mini.js"></script>
+  </body>
+</html>

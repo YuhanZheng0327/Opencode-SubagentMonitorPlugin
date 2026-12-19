@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>OpenCode Office</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>OpenCode Office</h1>
+      <div class="top-actions">
+        <button class="switch" id="followBtn" type="button" aria-pressed="true" title="有 AI 工作时自动选中它">
+          <span class="switch-label">自动跟随</span>
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+        </button>
+        <button class="floating-btn" id="floatingBtn" type="button" title="在桌面右下角打开置顶悬浮窗">悬浮窗</button>
+        <div class="online-badge" id="conn" data-state="connecting" role="status">
+          <span class="online-dot" aria-hidden="true"></span>
+          <span id="connText">连接中</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage" aria-label="像素办公室">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="scene" aria-label="像素办公室：每个角色代表一个 AI 会话"></canvas>
+          <div class="empty-hint hidden" id="emptyHint">
+            <strong>暂无会话</strong>
+            <p>在 OpenCode 中发送指令后，这里会显示主 Agent 与子 Agent 的运行状态。</p>
+          </div>
+          <div class="tooltip hidden" id="tooltip" role="tooltip"></div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="card overview" aria-label="办公室概况">
+          <div class="metrics" id="metrics"></div>
+          <p class="meta-line" id="metaLine"></p>
+          <div class="roster" id="teamList"></div>
+        </section>
+
+        <section class="card detail" aria-live="polite">
+          <div class="detail-head">
+            <h2>详情</h2>
+            <span id="detailRole"></span>
+          </div>
+          <div id="detailBody"></div>
+        </section>
+      </aside>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "name": "opencode-office",
+  "version": "1.0.0",
+  "description": "Top-down pixel office dashboard and floating window for OpenCode sessions and subagents",
+  "type": "module",
+  "license": "MIT",
+  "author": "YuhanZheng0327",
+  "homepage": "https://github.com/YuhanZheng0327/Opencode-SubagentMonitorPlugin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YuhanZheng0327/Opencode-SubagentMonitorPlugin.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YuhanZheng0327/Opencode-SubagentMonitorPlugin/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "subagent",
+    "monitor",
+    "dashboard",
+    "pixel-art",
+    "floating-window"
+  ],
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "public",
+    "scripts",
+    "SKILL.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "node src/dev.js",
+    "test": "node --test tests/office-state.test.js tests/dashboard-server.test.js",
+    "check": "node --check src/index.js && node --check src/office-state.js && node --check src/dashboard-server.js && node --check src/floating-window.js && node --check public/app.js && node --check public/office.js && node --check public/mini.js && node --check public/pixel-font.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
