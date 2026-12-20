@@ -25,6 +25,28 @@ const ACTIVITY_META = {
 
 const EMPTY_DETAIL_HTML = `<p class="empty-detail">选择一个会话<br />查看当前状态与最近操作</p>`;
 
+const SOURCE_LABELS = {
+  opencode: "OpenCode",
+  claude: "Claude Code",
+  codex: "Codex",
+  dsh: "DeepSeek Harness",
+  antigravity: "Antigravity",
+  generic: "Custom",
+};
+
+const SPECIAL_NAMES = {
+  deepseek: "DeepSeek",
+  dsh: "DeepSeek",
+  claude: "Claude",
+  codex: "Codex",
+  antigravity: "Antigravity",
+};
+
+function sourceLabel(agent) {
+  const key = String(agent?.source || "opencode").toLowerCase();
+  return SOURCE_LABELS[key] || String(agent?.source || "OpenCode");
+}
+
 const $ = (id) => document.getElementById(id);
 
 const canvas = $("scene");
@@ -89,6 +111,8 @@ function rgba(hex, alpha) {
 function prettyAgent(agent) {
   const raw = String(agent.agent || "").trim();
   if (!raw) return agent.isRoot ? "Lead" : "Subagent";
+  const special = SPECIAL_NAMES[raw.toLowerCase()];
+  if (special) return special;
   const ascii = /^[a-z][a-z0-9_-]*$/.test(raw);
   if (ascii) return raw.charAt(0).toUpperCase() + raw.slice(1);
   return raw;
@@ -415,7 +439,7 @@ function renderDetail(agent) {
           <span class="pill ${pill.cls}">${esc(pill.text)}</span>
         </div>
         <div class="hero-title">${esc(agent.title || "未命名会话")}</div>
-        <div class="hero-meta">${esc(agent.model || "继承主会话模型")}</div>
+        <div class="hero-meta">${esc(sourceLabel(agent))} · ${esc(agent.model || "继承主会话模型")}</div>
       </div>
     </div>
 
@@ -457,7 +481,7 @@ function renderTooltip(info) {
   const target = agent.currentTool?.target
     ? `<br /><span>${esc(truncate(agent.currentTool.target, 56))}</span>`
     : "";
-  tooltip.innerHTML = `<b>${esc(prettyAgent(agent))}</b> <span>· ${esc(meta.label)}</span>${target}`;
+  tooltip.innerHTML = `<b>${esc(prettyAgent(agent))}</b> <span>· ${esc(sourceLabel(agent))} · ${esc(meta.label)}</span>${target}`;
   tooltip.classList.remove("hidden");
   const pad = 12;
   const rect = tooltip.getBoundingClientRect();

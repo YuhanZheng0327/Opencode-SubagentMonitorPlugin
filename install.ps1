@@ -94,6 +94,7 @@ $script:ManagedEntries = @(
     "SKILL.md",
     "LICENSE",
     "src",
+    "bin",
     "public",
     "scripts",
     "tests"
@@ -101,7 +102,7 @@ $script:ManagedEntries = @(
 
 # Minimum contents required for a normal plugin install.
 $script:RequiredFiles = @("package.json")
-$script:RequiredDirs = @("src", "public", "scripts")
+$script:RequiredDirs = @("src", "public", "scripts", "bin")
 
 $script:DefaultPort = 43117
 

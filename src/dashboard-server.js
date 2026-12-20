@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { canonicalSource, normalizeHookEvent } from "./normalize.js";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -23,6 +24,44 @@ const SECURITY_HEADERS = {
 };
 
 const MAX_SSE_BUFFER = 1024 * 1024;
+const MAX_INGEST_BYTES = 256 * 1024;
+
+function readJsonBody(req, limit = MAX_INGEST_BYTES) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let tooLarge = false;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        tooLarge = true;
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (tooLarge) {
+        const error = new Error("payload too large");
+        error.statusCode = 413;
+        reject(error);
+        return;
+      }
+      const text = Buffer.concat(chunks).toString("utf8");
+      if (!text.trim()) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(text));
+      } catch {
+        const error = new Error("invalid JSON body");
+        error.statusCode = 400;
+        reject(error);
+      }
+    });
+    req.on("error", reject);
+  });
+}
 
 function loadStatic(staticDir) {
   const files = new Map();
@@ -178,6 +217,34 @@ export async function createDashboardServer(options) {
         return;
       }
 
+      if (pathname === "/api/ingest") {
+        if (req.method !== "POST") {
+          writeJson(res, 405, { error: "method not allowed" });
+          return;
+        }
+        if (!sameOriginPost(req)) {
+          writeJson(res, 403, { error: "cross-site request rejected" });
+          return;
+        }
+        let body;
+        try {
+          body = await readJsonBody(req);
+        } catch (error) {
+          writeJson(res, error.statusCode || 400, { error: error.message || "bad request" });
+          return;
+        }
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          writeJson(res, 400, { error: "JSON object body required" });
+          return;
+        }
+        const source = canonicalSource(body.source || "generic");
+        const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : body;
+        const events = normalizeHookEvent(source, payload, body.event);
+        for (const event of events) state.applyEvent(event);
+        writeJson(res, 200, { ok: true, source, applied: events.length });
+        return;
+      }
+
       if (req.method !== "GET" && req.method !== "HEAD") {
         writeJson(res, 405, { error: "method not allowed" });
         return;
@@ -190,6 +257,7 @@ export async function createDashboardServer(options) {
           now: Date.now(),
           rev: state.rev,
           floating: floatingAvailable,
+          ingest: true,
           platform: process.platform,
         });
         return;

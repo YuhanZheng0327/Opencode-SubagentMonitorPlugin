@@ -12,10 +12,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # Entries owned by this installer. Only these are copied or removed.
-MANAGED_ENTRIES=(package.json README.md SKILL.md LICENSE src public scripts tests)
+MANAGED_ENTRIES=(package.json README.md SKILL.md LICENSE src bin public scripts tests)
 # Minimum contents required for a normal plugin install.
 REQUIRED_FILES=(package.json)
-REQUIRED_DIRS=(src public scripts)
+REQUIRED_DIRS=(src public scripts bin)
 DEFAULT_PORT=43117
 
 # Default destinations follow XDG_CONFIG_HOME, falling back to ~/.config.

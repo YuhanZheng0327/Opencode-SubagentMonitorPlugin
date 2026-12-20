@@ -6,6 +6,9 @@ import { openFloatingWindow } from "./floating-window.js";
 
 const DEFAULT_PORT = 43117;
 const REGISTRY_KEY = Symbol.for("opencode-office.shared-registry");
+// Bump when the shared server contract changes, so a hot-reloaded plugin
+// replaces an older server (e.g. one without /api/ingest) instead of joining it.
+const REGISTRY_API = 3;
 
 function resolvePort(options) {
   const candidates = [options?.port, process.env.OPENCODE_OFFICE_PORT, DEFAULT_PORT];
@@ -46,9 +49,9 @@ function getRegistry() {
 function acquireShared(port, staticDir) {
   const registry = getRegistry();
   let entry = registry.get(port);
-  if (!entry || entry.closing) {
+  if (!entry || entry.closing || entry.apiVersion !== REGISTRY_API) {
     const state = new OfficeState();
-    entry = { state, refs: 0, closing: false, server: null, serverPromise: null };
+    entry = { state, refs: 0, closing: false, apiVersion: REGISTRY_API, server: null, serverPromise: null };
     entry.serverPromise = createDashboardServer({
       state,
       port,

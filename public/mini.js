@@ -27,6 +27,28 @@ if (new URLSearchParams(location.search).has("floating")) {
   document.title = "OpenCode Office - Floating";
 }
 
+const SOURCE_LABELS = {
+  opencode: "OpenCode",
+  claude: "Claude Code",
+  codex: "Codex",
+  dsh: "DeepSeek Harness",
+  antigravity: "Antigravity",
+  generic: "Custom",
+};
+
+const SPECIAL_NAMES = {
+  deepseek: "DeepSeek",
+  dsh: "DeepSeek",
+  claude: "Claude",
+  codex: "Codex",
+  antigravity: "Antigravity",
+};
+
+function sourceLabel(agent) {
+  const key = String(agent?.source || "opencode").toLowerCase();
+  return SOURCE_LABELS[key] || String(agent?.source || "OpenCode");
+}
+
 const $ = (id) => document.getElementById(id);
 const canvas = $("scene");
 const wrap = $("canvasWrap");
@@ -79,6 +101,8 @@ function colorFor(agent) {
 function prettyAgent(agent) {
   const raw = String(agent.agent || "").trim();
   if (!raw) return agent.isRoot ? "Lead" : "Subagent";
+  const special = SPECIAL_NAMES[raw.toLowerCase()];
+  if (special) return special;
   const ascii = /^[a-z][a-z0-9_-]*$/.test(raw);
   if (ascii) return raw.charAt(0).toUpperCase() + raw.slice(1);
   return raw;
@@ -166,6 +190,7 @@ function renderFoot() {
   footState.style.color = meta.color === "#86868b" ? "var(--secondary)" : meta.color;
   const extras = [];
   if (agent.waitingPermission) extras.push("需要授权");
+  if (agent.source && agent.source !== "opencode") extras.push(sourceLabel(agent));
   if ((stats.subagents || 0) > 0) extras.push(`${stats.subagents} 子 Agent`);
   footExtra.textContent = extras.join(" · ");
 

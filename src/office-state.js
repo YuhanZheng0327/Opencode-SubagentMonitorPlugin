@@ -292,6 +292,7 @@ export class OfficeState {
         agent: "",
         model: "",
         directory: "",
+        source: "opencode",
         status: "idle",
         activity: "idle",
         activeTools: new Map(),
@@ -491,6 +492,7 @@ export class OfficeState {
         agent.agent = data.agent || agent.agent || "";
         agent.model = shortModel(data.model) || agent.model || "";
         agent.directory = data.location?.directory || data.directory || agent.directory || "";
+        agent.source = data.source ? String(data.source) : agent.source || "opencode";
         agent.archived = false;
         agent.createdAt = now;
         agent.lastActiveAt = now;
@@ -512,6 +514,8 @@ export class OfficeState {
         if (!agent.directory && (data.location?.directory || data.directory)) {
           agent.directory = data.location?.directory || data.directory;
         }
+        if (data.source) agent.source = String(data.source);
+        if (data.revive) agent.archived = false;
         this._recomputeTree();
         break;
       }
@@ -749,6 +753,13 @@ export class OfficeState {
         }
         break;
       }
+      case "session.usage.delta": {
+        const agent = this._ensureAgent(sessionID, now);
+        if (!agent) break;
+        if (data.tokens && typeof data.tokens === "object") addTokens(agent.tokens, data.tokens);
+        if (Number.isFinite(Number(data.cost))) agent.cost += Number(data.cost);
+        break;
+      }
       case "permission.asked": {
         const agent = this._ensureAgent(sessionID, now);
         if (!agent) break;
@@ -776,7 +787,23 @@ export class OfficeState {
       }
       case "session.archived": {
         const agent = this._ensureAgent(sessionID, now);
-        if (agent) agent.archived = true;
+        if (!agent) break;
+        // Ending a root session also hides all of its subagent descendants.
+        const doomed = new Set([agent.id]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const candidate of this.agents.values()) {
+            if (candidate.parentID && doomed.has(candidate.parentID) && !doomed.has(candidate.id)) {
+              doomed.add(candidate.id);
+              grew = true;
+            }
+          }
+        }
+        for (const id of doomed) {
+          const target = this.agents.get(id);
+          if (target) target.archived = true;
+        }
         break;
       }
       case "session.unarchived": {
@@ -829,6 +856,7 @@ export class OfficeState {
       agent: agent.agent || (agent.parentID ? "subagent" : "build"),
       model: agent.model,
       directory: agent.directory,
+      source: agent.source || "opencode",
       status: effectiveStatus,
       activity: effectiveActivity,
       baseActivity: agent.activity,

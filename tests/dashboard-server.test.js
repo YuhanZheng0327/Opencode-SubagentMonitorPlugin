@@ -179,6 +179,93 @@ test("floating endpoint reports unavailable platforms and launcher errors", asyn
   );
 });
 
+test("POST /api/ingest normalizes hook payloads and rejects cross-site or oversized requests", async () => {
+  await withServer({}, async ({ state, server }) => {
+    const payload = {
+      source: "claude",
+      payload: {
+        hook_event_name: "SessionStart",
+        session_id: "ing-1",
+        cwd: "/work/demo",
+      },
+    };
+
+    const crossSite = await request(server, "/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(crossSite.status, 403);
+    assert.equal(state.snapshot().agents.length, 0);
+
+    const malformed = await request(server, "/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{not json",
+    });
+    assert.equal(malformed.status, 400);
+
+    const ok = await request(server, "/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(ok.status, 200);
+    const okBody = JSON.parse(ok.body);
+    assert.equal(okBody.ok, true);
+    assert.equal(okBody.source, "claude");
+    assert.ok(okBody.applied >= 1);
+
+    const prompt = await request(server, "/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "claude",
+        payload: {
+          hook_event_name: "UserPromptSubmit",
+          session_id: "ing-1",
+          prompt: "Investigate the build failure",
+        },
+      }),
+    });
+    assert.equal(prompt.status, 200);
+    const tool = await request(server, "/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "claude",
+        payload: {
+          hook_event_name: "PreToolUse",
+          session_id: "ing-1",
+          tool_name: "Bash",
+          tool_input: { command: "npm run build" },
+          tool_use_id: "toolu_ing",
+        },
+      }),
+    });
+    assert.equal(tool.status, 200);
+
+    const snap = state.snapshot();
+    assert.equal(snap.agents.length, 1);
+    const agent = snap.agents[0];
+    assert.equal(agent.id, "claude:ing-1");
+    assert.equal(agent.source, "claude");
+    assert.equal(agent.activity, "shell");
+    assert.equal(agent.currentTool.target, "npm run build");
+    assert.equal(agent.title, "Investigate the build failure");
+
+    const wrongMethod = await request(server, "/api/ingest");
+    assert.equal(wrongMethod.status, 405);
+
+    const tooBig = await request(server, "/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: "generic", padding: "x".repeat(300 * 1024) }),
+    });
+    assert.equal(tooBig.status, 413);
+  });
+});
+
 test("SSE stream sends an initial snapshot and coalesced updates", async () => {
   await withServer({}, async ({ state, server }) => {
     const events = [];
